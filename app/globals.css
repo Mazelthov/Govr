@@ -73,3 +73,8 @@ body {
   background: rgba(248, 250, 252, 0.05);
   border-color: rgba(148, 163, 184, 0.3);
 }
+
+/* Hide scrollbar for custom scroll */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -1,9 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import { Badge } from '@/components/Badge';
+import { Select } from '@/components/ui/Select';
+import { useObligationStore } from '@/lib/store/obligations';
+import type { ObligationDetail } from '@/data/obligations';
+import { CATEGORIES } from '@/data/categories';
+import type { CategoryId } from '@/data/categories';
 
 type FormeSociale = 'SARL' | 'SAS' | 'SA' | 'SCI' | null;
 type TypeOperation = 'modification-statuts' | 'augmentation-capital' | 'transfert-siege' | 'changement-dirigeant' | null;
@@ -48,8 +54,11 @@ const planningEtapes = [
 ];
 
 export default function NouvelleOperationPage() {
+  const router = useRouter();
+  const addObligation = useObligationStore((state) => state.addObligation);
   const [formeSociale, setFormeSociale] = useState<FormeSociale>(null);
   const [typeOperation, setTypeOperation] = useState<TypeOperation>(null);
+  const [category, setCategory] = useState<CategoryId>('juridique');
   const [showPlanning, setShowPlanning] = useState(false);
 
   const operationsDisponibles = formeSociale ? operationsByForme[formeSociale] || [] : [];
@@ -64,10 +73,79 @@ export default function NouvelleOperationPage() {
     setTypeOperation(type);
   };
 
+  const generateSlug = (text: string): string => {
+    return text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  };
+
+  const addDays = (date: Date, days: number): string => {
+    const result = new Date(date);
+    result.setDate(result.getDate() + days);
+    return result.toISOString().split('T')[0];
+  };
+
   const handleValider = () => {
     if (formeSociale && typeOperation) {
       setShowPlanning(true);
     }
+  };
+
+  const handleCreateObligation = () => {
+    if (!formeSociale || !typeOperation) return;
+
+    // Get operation label (use first available for now, as typeOperation doesn't match exactly)
+    const operationLabel = operationsDisponibles[0]?.label || 'Opération juridique';
+
+    // Generate ID slug
+    const timestamp = Date.now();
+    const baseSlug = generateSlug(`${formeSociale}-${operationLabel}`);
+    const obligationId = `${baseSlug}-${timestamp}`;
+
+    // Calculate dates (starting from today)
+    const today = new Date();
+    const date1 = addDays(today, 7);   // 7 days
+    const date2 = addDays(today, 21);  // 21 days
+    const date3 = addDays(today, 30);  // 30 days
+
+    // Create obligation with ~3 substeps
+    const newObligation: ObligationDetail = {
+      id: obligationId,
+      title: `${operationLabel} - ${formeSociale}`,
+      description: `Opération de ${operationLabel.toLowerCase()} pour une société de forme ${formeSociale}`,
+      nextDate: date3, // Last substep date
+      status: 'À faire',
+      category: category,
+      substeps: [
+        {
+          id: `${obligationId}-step-1`,
+          title: planningEtapes[0]?.label || 'Préparation des documents',
+          date: date1,
+          status: 'À faire',
+        },
+        {
+          id: `${obligationId}-step-2`,
+          title: planningEtapes[1]?.label || 'Assemblée générale',
+          date: date2,
+          status: 'À faire',
+        },
+        {
+          id: `${obligationId}-step-3`,
+          title: planningEtapes[2]?.label || 'Dépôt au greffe',
+          date: date3,
+          status: 'À faire',
+        },
+      ],
+    };
+
+    // Add to store
+    addObligation(newObligation);
+
+    // Redirect to obligations page
+    router.push('/obligations');
   };
 
   const handleRetour = () => {
@@ -170,6 +248,17 @@ export default function NouvelleOperationPage() {
                 <p className="text-sm text-slate-muted mb-1">Type d&apos;opération</p>
                 <p className="text-slate-light font-medium">Modification des statuts</p>
               </div>
+              <div className="p-4 bg-white/5 rounded-lg">
+                <label className="text-sm text-slate-muted mb-2 block">Catégorie</label>
+                <Select
+                  value={category}
+                  onValueChange={(value) => setCategory(value as CategoryId)}
+                  options={CATEGORIES.map((cat) => ({
+                    value: cat.id,
+                    label: cat.label
+                  }))}
+                />
+              </div>
             </div>
             <Button variant="primary" onClick={handleValider} className="w-full">
               Générer le planning
@@ -226,11 +315,15 @@ export default function NouvelleOperationPage() {
               ))}
             </div>
 
-            <div className="mt-8 p-4 bg-accent/10 border border-accent/20 rounded-lg">
+            <div className="mt-8 p-4 bg-accent/10 border border-accent/20 rounded-lg mb-6">
               <p className="text-sm text-accent">
                 💡 Ce planning est indicatif. Les délais réels peuvent varier selon votre situation.
               </p>
             </div>
+
+            <Button variant="primary" onClick={handleCreateObligation} className="w-full">
+              Créer l'obligation
+            </Button>
           </Card>
         )}
       </div>

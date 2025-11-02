@@ -1,162 +1,114 @@
 'use client';
 
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { Card } from '@/components/Card';
-import { Badge } from '@/components/Badge';
-import { ObligationModal } from '@/components/Modal';
-import { TimelineBar } from '@/components/TimelineBar';
-
-interface Obligation {
-  id: number;
-  titre: string;
-  date: string;
-  statut: string;
-}
-
-const obligationsData: Obligation[] = [
-  { id: 1, titre: 'Convocation AGO', date: '2025-03-15', statut: 'À faire' },
-  { id: 2, titre: 'Tenue AGO', date: '2025-04-30', statut: 'À faire' },
-  { id: 3, titre: 'Approbation des comptes', date: '2025-04-30', statut: 'À faire' },
-  { id: 4, titre: 'Dépôt des comptes', date: '2025-05-31', statut: 'En cours' },
-  { id: 5, titre: 'Publication légale', date: '2025-06-15', statut: 'À faire' },
-];
+import { CATEGORIES_LEGACY } from '@/data/categories';
+import { useObligationStore } from '@/lib/store/obligations';
+import type { CategoryId } from '@/data/categories';
 
 export default function ObligationsPage() {
-  const [view, setView] = useState<'timeline' | 'list'>('timeline');
-  const [obligations, setObligations] = useState<Obligation[]>(obligationsData);
-  const [selectedObligation, setSelectedObligation] = useState<Obligation | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const router = useRouter();
+  const obligations = useObligationStore((state) => state.obligations);
 
-  const handleObligationClick = (obligation: Obligation) => {
-    setSelectedObligation(obligation);
-    setIsModalOpen(true);
-  };
-
-  const handleStatutChange = (statut: string) => {
-    if (!selectedObligation) return;
-    setObligations(obligations.map(o => 
-      o.id === selectedObligation.id ? { ...o, statut } : o
-    ));
-    setSelectedObligation({ ...selectedObligation, statut });
-  };
-
-  const getStatutBadgeVariant = (statut: string) => {
-    if (statut === 'Terminé') return 'success';
-    if (statut === 'En cours') return 'info';
-    return 'default';
+  // Calculate count per category (all obligations with matching category field)
+  const getCategoryCount = (categoryId: CategoryId): number => {
+    return obligations.filter((ob) => ob.category === categoryId).length;
   };
 
   return (
     <div className="min-h-screen bg-navy p-8">
       <div className="max-w-7xl mx-auto">
-        {/* Header avec toggle */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h1 className="text-3xl font-bold text-slate-light mb-2">
-                Obligations en cours
-              </h1>
-              <p className="text-slate-muted">
-                Suivez vos échéances juridiques
-              </p>
-            </div>
-            
-            {/* Toggle */}
-            <div className="flex items-center gap-2 bg-white/5 p-1 rounded-lg">
-              <button
-                onClick={() => setView('timeline')}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                  view === 'timeline'
-                    ? 'bg-accent text-white'
-                    : 'text-slate-muted hover:text-slate-light'
-                }`}
-              >
-                Timeline
-              </button>
-              <button
-                onClick={() => setView('list')}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                  view === 'list'
-                    ? 'bg-accent text-white'
-                    : 'text-slate-muted hover:text-slate-light'
-                }`}
-              >
-                Liste
-              </button>
-            </div>
-          </div>
-        </div>
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="mb-10"
+        >
+          <h1 className="text-3xl font-bold text-slate-light mb-2">
+            Obligations légales
+          </h1>
+          <p className="text-slate-muted">
+            Suivez vos échéances juridiques et réglementaires
+          </p>
+        </motion.div>
 
-        {/* Vue Timeline (Gantt) */}
-        {view === 'timeline' && (
-          <Card className="p-6">
-            <div className="mb-4">
-              <h2 className="text-lg font-semibold text-slate-light mb-4">
-                Calendrier des obligations
-              </h2>
-              {/* Légende des mois */}
-              <div className="grid grid-cols-12 gap-1 mb-4">
-                {['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'].map((mois, i) => (
-                  <div key={i} className="text-center">
-                    <span className="text-xs text-slate-muted">{mois}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            
-            {/* Barres Gantt */}
-            <div className="space-y-2">
-              {obligations.map((obligation) => (
-                <TimelineBar
-                  key={obligation.id}
-                  obligation={obligation}
-                  onClick={() => handleObligationClick(obligation)}
-                />
-              ))}
-            </div>
-          </Card>
-        )}
-
-        {/* Vue Liste */}
-        {view === 'list' && (
-          <div className="grid gap-4">
-            {obligations.map((obligation) => (
+        {/* Grille de 3 cartes de catégories */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {CATEGORIES_LEGACY.map((category, index) => (
+            <motion.div
+              key={category.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: index * 0.1 }}
+            >
               <Card
-                key={obligation.id}
-                onClick={() => handleObligationClick(obligation)}
-                className="cursor-pointer"
+                onClick={() => router.push(`/obligations/categories/${category.id}`)}
+                className="cursor-pointer group hover:shadow-xl hover:shadow-black/20 transition-all duration-300 hover:-translate-y-1 h-full backdrop-blur-sm bg-white/5 border-accent/10 hover:border-accent/30"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-slate-light mb-2">
-                      {obligation.titre}
-                    </h3>
-                    <p className="text-sm text-slate-muted">
-                      {new Date(obligation.date).toLocaleDateString('fr-FR', {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })}
-                    </p>
+                <div className="flex flex-col h-full">
+                  {/* Icon area */}
+                  <div className="mb-4">
+                    <div className="w-12 h-12 rounded-lg bg-accent/10 flex items-center justify-center mb-4 group-hover:bg-accent/20 transition-colors">
+                      <svg
+                        className="w-6 h-6 text-accent"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                        />
+                      </svg>
+                    </div>
                   </div>
-                  <Badge variant={getStatutBadgeVariant(obligation.statut)}>
-                    {obligation.statut}
-                  </Badge>
+
+                  {/* Title */}
+                  <h3 className="text-xl font-semibold text-slate-light mb-2 group-hover:text-white transition-colors">
+                    {category.title}
+                  </h3>
+
+                  {/* Description */}
+                  <p className="text-sm text-slate-muted mb-6 flex-1">
+                    {category.description}
+                  </p>
+
+                  {/* Footer avec count */}
+                  <div className="pt-4 border-t border-slate-muted/10">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-slate-muted mb-1">Obligations</p>
+                        <p className="text-lg font-semibold text-accent">
+                          {getCategoryCount(category.id)}
+                        </p>
+                      </div>
+                      <div className="text-slate-muted group-hover:text-accent transition-colors">
+                        <svg
+                          className="w-5 h-5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M9 5l7 7-7 7"
+                          />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </Card>
-            ))}
-          </div>
-        )}
+            </motion.div>
+          ))}
+        </div>
       </div>
-
-      {/* Modale */}
-      <ObligationModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        obligation={selectedObligation}
-        onStatutChange={handleStatutChange}
-      />
     </div>
   );
 }
-
